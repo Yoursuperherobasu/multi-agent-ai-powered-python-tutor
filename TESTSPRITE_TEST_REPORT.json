@@ -1,0 +1,267 @@
+{
+  "timestamp": "2025-10-28T09:55:23.176431",
+  "grade": "C",
+  "total_time": 42.311888694763184,
+  "summary": {
+    "total_tests": 36,
+    "passed": 32,
+    "failed": 3,
+    "skipped": 1,
+    "warnings": 0,
+    "success_rate": 88.88888888888889
+  },
+  "results": [
+    {
+      "name": "Python Version Check",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 1.0967254638671875e-05,
+      "timestamp": "2025-10-28T09:54:40.863467"
+    },
+    {
+      "name": "Required Directories",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.0001609325408935547,
+      "timestamp": "2025-10-28T09:54:40.863668"
+    },
+    {
+      "name": "Environment File",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 4.7206878662109375e-05,
+      "timestamp": "2025-10-28T09:54:40.863739"
+    },
+    {
+      "name": "Requirements File",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 4.1961669921875e-05,
+      "timestamp": "2025-10-28T09:54:40.863801"
+    },
+    {
+      "name": "Config Loading",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.3188762664794922,
+      "timestamp": "2025-10-28T09:54:41.182717"
+    },
+    {
+      "name": "API Key Validation",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 1.7881393432617188e-05,
+      "timestamp": "2025-10-28T09:54:41.182794"
+    },
+    {
+      "name": "Database Configuration",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 1.0967254638671875e-05,
+      "timestamp": "2025-10-28T09:54:41.182822"
+    },
+    {
+      "name": "Database Connection",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.416363000869751,
+      "timestamp": "2025-10-28T09:54:41.599220"
+    },
+    {
+      "name": "Table Creation",
+      "status": "FAIL",
+      "message": "Test failed",
+      "duration": 2.5987625122070312e-05,
+      "timestamp": "2025-10-28T09:54:41.599301"
+    },
+    {
+      "name": "Learner Operations",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.05621194839477539,
+      "timestamp": "2025-10-28T09:54:41.655536"
+    },
+    {
+      "name": "Vector Store Initialization",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 16.823442935943604,
+      "timestamp": "2025-10-28T09:54:58.479053"
+    },
+    {
+      "name": "Lesson Storage",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 1.334049940109253,
+      "timestamp": "2025-10-28T09:54:59.813183"
+    },
+    {
+      "name": "Conversation Storage",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.20501184463500977,
+      "timestamp": "2025-10-28T09:55:00.018295"
+    },
+    {
+      "name": "Context Retrieval",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.2490370273590088,
+      "timestamp": "2025-10-28T09:55:00.267398"
+    },
+    {
+      "name": "RAG Initialization",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 3.314018249511719e-05,
+      "timestamp": "2025-10-28T09:55:00.267572"
+    },
+    {
+      "name": "Context Aware Response",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 3.2428526878356934,
+      "timestamp": "2025-10-28T09:55:03.510462"
+    },
+    {
+      "name": "Lesson Reconstruction",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.19406986236572266,
+      "timestamp": "2025-10-28T09:55:03.704666"
+    },
+    {
+      "name": "Teacher Agent",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 7.688088893890381,
+      "timestamp": "2025-10-28T09:55:11.392873"
+    },
+    {
+      "name": "Evaluator Agent",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 2.285245895385742,
+      "timestamp": "2025-10-28T09:55:13.678206"
+    },
+    {
+      "name": "Curriculum Agent",
+      "status": "FAIL",
+      "message": "Test failed",
+      "duration": 5.5789947509765625e-05,
+      "timestamp": "2025-10-28T09:55:13.678382"
+    },
+    {
+      "name": "Session Manager Initialization",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 2.6941299438476562e-05,
+      "timestamp": "2025-10-28T09:55:13.678496"
+    },
+    {
+      "name": "Learner Creation",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.017277956008911133,
+      "timestamp": "2025-10-28T09:55:13.695800"
+    },
+    {
+      "name": "Session Start",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.02411508560180664,
+      "timestamp": "2025-10-28T09:55:13.719982"
+    },
+    {
+      "name": "Gradio Import",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 3.3216440677642822,
+      "timestamp": "2025-10-28T09:55:17.041822"
+    },
+    {
+      "name": "Interface Creation",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.0026960372924804688,
+      "timestamp": "2025-10-28T09:55:17.044581"
+    },
+    {
+      "name": "Interface Methods",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 4.1961669921875e-05,
+      "timestamp": "2025-10-28T09:55:17.044695"
+    },
+    {
+      "name": "End-to-End Flow",
+      "status": "FAIL",
+      "message": "Test failed",
+      "duration": 0.029359102249145508,
+      "timestamp": "2025-10-28T09:55:17.074130"
+    },
+    {
+      "name": "Code Execution",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.11096405982971191,
+      "timestamp": "2025-10-28T09:55:17.185173"
+    },
+    {
+      "name": "Vector Integration",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 5.499732971191406,
+      "timestamp": "2025-10-28T09:55:22.685078"
+    },
+    {
+      "name": "Code Validation",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.0002579689025878906,
+      "timestamp": "2025-10-28T09:55:22.685477"
+    },
+    {
+      "name": "Sandbox Isolation",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.00029778480529785156,
+      "timestamp": "2025-10-28T09:55:22.685809"
+    },
+    {
+      "name": "Input Sanitization",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.4413270950317383,
+      "timestamp": "2025-10-28T09:55:23.127179"
+    },
+    {
+      "name": "Database Performance",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.004820823669433594,
+      "timestamp": "2025-10-28T09:55:23.132125"
+    },
+    {
+      "name": "Vector Store Performance",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.04252171516418457,
+      "timestamp": "2025-10-28T09:55:23.174710"
+    },
+    {
+      "name": "Memory Usage",
+      "status": "SKIP",
+      "message": "psutil not available",
+      "duration": 0.0,
+      "timestamp": "2025-10-28T09:55:23.175173"
+    },
+    {
+      "name": "Memory Usage",
+      "status": "PASS",
+      "message": "Test passed",
+      "duration": 0.0004470348358154297,
+      "timestamp": "2025-10-28T09:55:23.175216"
+    }
+  ]
+}

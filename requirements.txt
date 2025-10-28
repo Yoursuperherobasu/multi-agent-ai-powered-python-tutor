@@ -1,0 +1,58 @@
+# Core Framework
+gradio==4.19.2
+
+# AI & LLM
+crewai==0.11.0
+crewai-tools==0.2.6
+google-generativeai==0.3.2
+langchain>=0.1.0
+langchain-google-genai>=0.0.6
+langchain-community>=0.0.25
+
+# Database
+sqlalchemy==2.0.25
+alembic==1.13.1
+
+# Configuration
+python-dotenv==1.0.0
+pydantic==2.5.3
+pydantic-settings==2.1.0
+
+# Utilities
+python-dateutil==2.8.2
+pytz==2023.3
+
+# Code Analysis
+astunparse==1.6.3
+ast-monitor==0.4.0
+
+# Data Processing (for future data science lessons)
+numpy==1.26.3
+pandas==2.1.4
+
+# Optional: Vector Store (uncomment if using)
+# faiss-cpu==1.7.4
+# chromadb==0.4.22
+
+# Optional: Caching (uncomment if using Redis)
+# redis==5.0.1
+
+# Development & Testing
+pytest==7.4.4
+pytest-cov==4.1.0
+pytest-asyncio==0.23.3
+black==24.1.1
+flake8==7.0.0
+isort==5.13.2
+mypy==1.8.0
+
+# Logging & Monitoring
+colorlog==6.8.0
+
+# HTTP & API
+requests==2.31.0
+httpx==0.26.0
+
+# Safety & Security
+safety==3.0.1
+
