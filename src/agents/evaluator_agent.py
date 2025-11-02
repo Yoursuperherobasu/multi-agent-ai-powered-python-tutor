@@ -3,7 +3,7 @@ Evaluator Agent - Responsible for evaluating learner code and providing feedback
 Combines code execution results with AI analysis for comprehensive feedback.
 """
 
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 import json
 
 from src.services.llm_service import llm_service
@@ -44,6 +44,226 @@ When evaluating code:
         """Initialize the evaluator agent."""
         self.llm = llm_service
         logger.info("Evaluator Agent initialized")
+    
+    def detailed_code_review(
+        self,
+        code: str,
+        exercise_prompt: str,
+        skill_level: SkillLevel,
+        topic: str
+    ) -> Dict[str, Any]:
+        """
+        Perform detailed code review with multiple analysis dimensions.
+        
+        Args:
+            code: The submitted code
+            exercise_prompt: The exercise description
+            skill_level: Learner's skill level
+            topic: Current topic being learned
+        
+        Returns:
+            Detailed review with multiple analysis categories
+        """
+        logger.info(f"Performing detailed code review for topic: {topic}")
+        
+        # Execute the code first
+        execution_result = execute_code(code)
+        
+        prompt = f"""{self.EVALUATOR_SYSTEM_PROMPT}
+
+**Learner Level:** {skill_level.value}
+**Topic:** {topic}
+**Exercise:** {exercise_prompt}
+
+**Learner's Code:**
+```python
+{code}
+```
+
+**Execution Result:**
+- Success: {execution_result.success}
+- Output: {execution_result.output or '(no output)'}
+- Errors: {execution_result.errors or 'None'}
+- Execution time: {execution_result.execution_time:.3f}s
+
+Please provide a comprehensive code review with the following analysis:
+
+1. **Correctness Analysis** - Does the code work correctly?
+2. **Logic Analysis** - Is the approach sound and logical?
+3. **Style Analysis** - Is the code readable and Pythonic?
+4. **Efficiency Analysis** - How efficient is the solution?
+5. **Best Practices** - Does it follow Python best practices?
+6. **Learning Progress** - What concepts are demonstrated?
+
+Format as JSON:
+{{
+    "overall_score": 0-100,
+    "is_correct": true/false,
+    "analysis": {{
+        "correctness": {{
+            "score": 0-100,
+            "description": "Analysis of correctness",
+            "issues": ["issue1", "issue2"],
+            "strengths": ["strength1", "strength2"]
+        }},
+        "logic": {{
+            "score": 0-100,
+            "description": "Analysis of logic and approach",
+            "issues": ["issue1", "issue2"],
+            "strengths": ["strength1", "strength2"]
+        }},
+        "style": {{
+            "score": 0-100,
+            "description": "Analysis of code style and readability",
+            "issues": ["issue1", "issue2"],
+            "strengths": ["strength1", "strength2"]
+        }},
+        "efficiency": {{
+            "score": 0-100,
+            "description": "Analysis of efficiency",
+            "issues": ["issue1", "issue2"],
+            "strengths": ["strength1", "strength2"]
+        }},
+        "best_practices": {{
+            "score": 0-100,
+            "description": "Analysis of Python best practices",
+            "issues": ["issue1", "issue2"],
+            "strengths": ["strength1", "strength2"]
+        }}
+    }},
+    "learning_assessment": {{
+        "concepts_demonstrated": ["concept1", "concept2"],
+        "concepts_missing": ["concept1", "concept2"],
+        "learning_level": "beginner/intermediate/advanced"
+    }},
+    "feedback": {{
+        "encouraging_message": "Positive reinforcement",
+        "main_improvement": "Most important thing to work on",
+        "next_steps": "What to focus on next",
+        "celebration": "What to celebrate"
+    }},
+    "suggestions": {{
+        "code_improvements": ["suggestion1", "suggestion2"],
+        "learning_resources": ["resource1", "resource2"],
+        "practice_exercises": ["exercise1", "exercise2"]
+    }}
+}}
+
+Be encouraging and constructive! Focus on learning and growth! 🎉
+"""
+        
+        try:
+            response = self.llm.generate(prompt)
+            
+            # Parse JSON response
+            if "```json" in response:
+                json_str = response.split("```json")[1].split("```")[0].strip()
+            elif "```" in response:
+                json_str = response.split("```")[1].split("```")[0].strip()
+            else:
+                json_str = response
+            
+            review_data = json.loads(json_str)
+            
+            # Add execution result
+            review_data["execution_result"] = {
+                "success": execution_result.success,
+                "output": execution_result.output,
+                "errors": execution_result.errors,
+                "execution_time": execution_result.execution_time
+            }
+            
+            return review_data
+            
+        except Exception as e:
+            logger.error(f"Error in detailed code review: {e}", exc_info=True)
+            return {
+                "overall_score": 0,
+                "is_correct": False,
+                "analysis": {},
+                "learning_assessment": {},
+                "feedback": {
+                    "encouraging_message": "I had trouble analyzing your code, but keep trying! You're doing great! 🎉",
+                    "main_improvement": "Let's work on understanding the basics",
+                    "next_steps": "Practice more and ask questions",
+                    "celebration": "You're putting in effort and that's what matters!"
+                },
+                "suggestions": {},
+                "execution_result": {
+                    "success": execution_result.success,
+                    "output": execution_result.output,
+                    "errors": execution_result.errors,
+                    "execution_time": execution_result.execution_time
+                }
+            }
+    
+    def generate_code_suggestions(
+        self,
+        code: str,
+        topic: str,
+        skill_level: SkillLevel
+    ) -> List[str]:
+        """
+        Generate specific code improvement suggestions.
+        
+        Args:
+            code: The submitted code
+            topic: Current topic being learned
+            skill_level: Learner's skill level
+        
+        Returns:
+            List of specific improvement suggestions
+        """
+        logger.info(f"Generating code suggestions for topic: {topic}")
+        
+        prompt = f"""{self.EVALUATOR_SYSTEM_PROMPT}
+
+**Learner Level:** {skill_level.value}
+**Topic:** {topic}
+
+**Learner's Code:**
+```python
+{code}
+```
+
+Generate 3-5 specific, actionable suggestions to improve this code. Focus on:
+1. Making the code more readable
+2. Following Python best practices
+3. Improving efficiency (if appropriate for skill level)
+4. Adding error handling (if appropriate)
+5. Making the code more maintainable
+
+Format as a simple list of suggestions, each starting with a specific action:
+- "Consider using list comprehension instead of a for loop"
+- "Add comments to explain complex logic"
+- "Use more descriptive variable names"
+
+Be encouraging and specific! 🎉
+"""
+        
+        try:
+            response = self.llm.generate(prompt)
+            
+            # Extract suggestions from response
+            suggestions = []
+            lines = response.split('\n')
+            
+            for line in lines:
+                line = line.strip()
+                if line.startswith('- ') or line.startswith('• '):
+                    suggestions.append(line[2:].strip())
+                elif line and not line.startswith('#') and not line.startswith('**'):
+                    suggestions.append(line)
+            
+            return suggestions[:5]  # Limit to 5 suggestions
+            
+        except Exception as e:
+            logger.error(f"Error generating code suggestions: {e}", exc_info=True)
+            return [
+                "Keep practicing - you're doing great!",
+                "Try to make your code more readable with better variable names",
+                "Consider adding comments to explain your logic"
+            ]
     
     def evaluate(
         self,

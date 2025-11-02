@@ -38,6 +38,12 @@ class LearnerDB(Base):
     current_learning_day = Column(Integer, default=1)  # Current day in 30-day curriculum
     vector_db_namespace = Column(String(100))  # Namespace in FAISS for this user
     
+    # Progress tracking columns
+    lesson_completion_status = Column(Text, default='{}')  # JSON: {day: {completed: bool, score: float, date: str}}
+    quiz_scores = Column(Text, default='{}')  # JSON: {day: [{question_id, score, date}]}
+    code_grades = Column(Text, default='{}')  # JSON: {day: [{submission_id, grade, score, date}]}
+    is_review_mode = Column(Boolean, default=False)  # Flag for review mode
+    
     # Relationships
     sessions = relationship("SessionDB", back_populates="learner", cascade="all, delete-orphan")
     progress = relationship("ProgressDB", back_populates="learner", cascade="all, delete-orphan")

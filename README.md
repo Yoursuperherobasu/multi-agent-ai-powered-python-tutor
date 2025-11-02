@@ -1,6 +1,6 @@
-# 🧠 AI-Powered Python Mentor
+# 🧠 Multi-Agent AI-Powered Python Tutor
 
-An adaptive, interactive, and self-designing AI tutor for Python & Data Science learning, powered by **CrewAI**, **Google Gemini Flash**, and **Gradio**.
+An intelligent, adaptive learning platform that provides personalized Python programming education through **multi-agent AI orchestration**. Learn Python with interactive lessons, real-time code evaluation, and context-aware teaching powered by **CrewAI**, **Google Gemini Flash**, and **RAG (Retrieval Augmented Generation)**.
 
 ## 🎯 Overview
 

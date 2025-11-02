@@ -208,7 +208,7 @@ class RAGService:
                     try:
                         date = datetime.fromisoformat(timestamp).date()
                         dates.add(date)
-                    except:
+                    except (ValueError, AttributeError, TypeError):
                         continue
             
             # Calculate streak

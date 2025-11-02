@@ -109,12 +109,19 @@ class SessionManager:
             if not learner_db:
                 raise ValueError(f"Learner {learner_id} not found")
             
-            return self.initialize_session(
+            logger.info(f"🚀 Starting session for learner: {learner_db.name} ({learner_id})")
+            
+            session = self.initialize_session(
                 learner_id=learner_id,
                 name=learner_db.name,
                 skill_level=skill_level,
                 learning_goal=learning_goal
             )
+            
+            logger.info(f"✅ Session started successfully: {session.session_id}")
+            logger.info(f"✅ Active sessions count: {len(self.active_sessions)}")
+            
+            return session
         finally:
             db.close()
     
@@ -256,18 +263,25 @@ class SessionManager:
                 'message': "🎉 Congratulations! You've completed all 30 days of Python learning!"
             }
         
+        # Safe access to lesson data with defaults
+        topic_name = lesson_data.get('topic', f'Day {current_day} Lesson')
+        prerequisites = lesson_data.get('prerequisites', [])
+        
         # Generate lesson content using teacher agent
         from src.agents.teacher_agent import teacher_agent
         lesson = teacher_agent.create_interactive_lesson(
-            topic=lesson_data['topic'],
+            topic=topic_name,
             skill_level=skill_level,
-            previous_topics=lesson_data.get('prerequisites', [])
+            previous_topics=prerequisites
         )
         
         # Update session state
-        session.current_topic = lesson_data['topic']
+        session.current_topic = topic_name
         session.current_phase = SessionPhase.TEACHING
         session.current_lesson_id = lesson.get('lesson_id', f"day_{current_day}")
+        # Store exercise prompt in session for later use
+        exercise = lesson.get('exercise', {})
+        session.current_lesson_exercise = exercise.get('prompt', '') if isinstance(exercise, dict) else ''
         
         # Store lesson in vector database
         if 'lesson_id' in lesson:
@@ -303,16 +317,20 @@ class SessionManager:
         finally:
             db.close()
         
-        logger.info(f"Started lesson for day {current_day}: {lesson_data['topic']}")
+        logger.info(f"Started lesson for day {current_day}: {topic_name}")
+        
+        # Extract hints from exercise if available
+        exercise = lesson.get('exercise', {})
+        hints = exercise.get('hints', []) if isinstance(exercise, dict) else []
         
         return {
             'status': 'lesson',
             'day': current_day,
-            'topic_name': lesson_data['topic'],
+            'topic_name': topic_name,
             'lesson_content': lesson.get('content', ''),
-            'exercise_prompt': lesson.get('exercise', {}).get('prompt', ''),
+            'exercise_prompt': exercise.get('prompt', '') if isinstance(exercise, dict) else '',
             'objectives': lesson_data.get('objectives', []),
-            'hints': lesson.get('hints', [])
+            'hints': hints
         }
     
     def submit_code(
@@ -339,10 +357,8 @@ class SessionManager:
         
         logger.info(f"Evaluating code submission for session: {session_id}")
         
-        # Get topic info
-        # Get topic from curriculum agent
-        from src.agents.curriculum_agent import curriculum_agent
-        topic = curriculum_agent.get_topic(session.current_topic)
+        # Get topic name (session.current_topic is already the topic string)
+        topic_name = session.current_topic if isinstance(session.current_topic, str) else str(session.current_topic)
         
         # Get skill level
         db = get_db_session()
@@ -352,8 +368,11 @@ class SessionManager:
         finally:
             db.close()
         
-        # Get exercise prompt from session state (simplified for now)
-        exercise_prompt = f"Practice exercise for {topic.get('topic', 'current lesson')}"
+        # Get exercise prompt - get from session state or use default
+        exercise_prompt = f"Practice exercise for {topic_name}"
+        # Get from lesson if available in session
+        if hasattr(session, 'current_lesson_exercise') and session.current_lesson_exercise:
+            exercise_prompt = session.current_lesson_exercise
         
         # Evaluate code
         # Evaluate code using evaluator agent
@@ -362,7 +381,7 @@ class SessionManager:
             code=code,
             exercise_prompt=exercise_prompt,
             skill_level=skill_level,
-            topic=topic.topic_name
+            topic=topic_name
         )
         
         # Store in vector DB instead of full text in SQL
@@ -375,7 +394,7 @@ class SessionManager:
         )
         
         # Save submission metadata to database
-        self._save_submission(session, code, result)
+        self._save_submission(session, code, result, exercise_prompt)
         
         # Update progress if passing
         if result.is_passing:
@@ -403,9 +422,12 @@ class SessionManager:
         """
         session = self.active_sessions.get(session_id)
         if not session:
+            logger.error(f"❌ Session not found: {session_id}")
+            logger.error(f"❌ Available sessions: {list(self.active_sessions.keys())}")
             raise ValueError(f"Session not found: {session_id}")
         
-        logger.info(f"Handling question for session: {session_id}")
+        logger.info(f"✅ Handling question for session: {session_id}")
+        logger.info(f"✅ Session learner: {session.learner_id}")
         
         # Use RAG to answer with context from vector DB
         answer = self.rag_service.answer_with_context(
@@ -467,11 +489,234 @@ class SessionManager:
             logger.error(f"Failed to suggest next topics: {e}")
             return []
     
+    def navigate_to_lesson(self, session_id: str, target_day: int, is_review: bool = False) -> Dict[str, Any]:
+        """
+        Navigate to specific day in curriculum.
+        
+        Args:
+            session_id: Session ID
+            target_day: Target day (1-30)
+            is_review: Whether this is review mode (doesn't update progress)
+        
+        Returns:
+            Dict with lesson content and exercise
+        """
+        session = self.active_sessions.get(session_id)
+        if not session:
+            raise ValueError(f"Session not found: {session_id}")
+        
+        logger.info(f"📍 User navigated to Day {target_day} (review={is_review})")
+        
+        # Get lesson data for target day
+        from src.agents.curriculum_agent import curriculum_agent
+        lesson_data = curriculum_agent.get_current_lesson(target_day)
+        
+        if not lesson_data:
+            return {
+                'status': 'completed',
+                'message': "🎉 Congratulations! You've completed all 30 days of Python learning!"
+            }
+        
+        # Get learner info
+        db = get_db_session()
+        try:
+            learner_db = db.query(LearnerDB).filter_by(learner_id=session.learner_id).first()
+            if not learner_db:
+                raise ValueError(f"Learner not found: {session.learner_id}")
+            
+            skill_level = SkillLevel(learner_db.skill_level)
+            
+            # Update learner's current_learning_day if not in review mode
+            if not is_review:
+                learner_db.current_learning_day = target_day
+                learner_db.is_review_mode = False
+                db.commit()
+                logger.info(f"✅ Updated current day to {target_day}")
+            else:
+                # Set review mode flag
+                learner_db.is_review_mode = True
+                db.commit()
+                logger.info(f"🔄 Review mode activated for Day {target_day}")
+            
+        finally:
+            db.close()
+        
+        # Safe access to lesson data
+        topic_name = lesson_data.get('topic', f'Day {target_day} Lesson')
+        prerequisites = lesson_data.get('prerequisites', [])
+        
+        # Generate lesson content using teacher agent
+        from src.agents.teacher_agent import teacher_agent
+        lesson = teacher_agent.create_interactive_lesson(
+            topic=topic_name,
+            skill_level=skill_level,
+            previous_topics=prerequisites
+        )
+        
+        # Update session state
+        session.current_topic = topic_name
+        session.current_phase = SessionPhase.TEACHING
+        session.current_lesson_id = lesson.get('lesson_id', f"day_{target_day}")
+        
+        # Store lesson in vector database
+        if 'lesson_id' in lesson:
+            # Convert examples to strings if they're dictionaries
+            examples = lesson.get('examples', [])
+            if examples and isinstance(examples[0], dict):
+                examples_text = []
+                for example in examples:
+                    if isinstance(example, dict):
+                        examples_text.append(f"{example.get('title', '')}: {example.get('code', '')}")
+                    else:
+                        examples_text.append(str(example))
+                examples = examples_text
+            
+            # Convert exercises to list if it's a string
+            exercises = lesson.get('exercise', {}).get('prompt', '')
+            if isinstance(exercises, str):
+                exercises = [exercises]
+            
+            vector_key = self.vector_store.store_lesson_content(
+                lesson_id=lesson['lesson_id'],
+                content=lesson.get('content', ''),
+                examples=examples,
+                exercises=exercises
+            )
+            lesson['vector_key'] = vector_key
+        
+        logger.info(f"✅ Lesson loaded for Day {target_day}: {topic_name}")
+        
+        return {
+            'status': 'lesson',
+            'day': target_day,
+            'topic_name': topic_name,
+            'lesson_content': lesson.get('content', ''),
+            'exercise_prompt': lesson.get('exercise', {}).get('prompt', ''),
+            'objectives': lesson_data.get('objectives', []),
+            'hints': lesson.get('hints', []),
+            'is_review': is_review
+        }
+    
+    def mark_lesson_complete(self, session_id: str, day: int, quiz_score: float, code_score: float):
+        """
+        Mark lesson as complete with scores.
+        
+        Args:
+            session_id: Session ID
+            day: Day number (1-30)
+            quiz_score: Quiz score (0-100)
+            code_score: Code exercise score (0-100)
+        """
+        session = self.active_sessions.get(session_id)
+        if not session:
+            raise ValueError(f"Session not found: {session_id}")
+        
+        db = get_db_session()
+        try:
+            learner_db = db.query(LearnerDB).filter_by(learner_id=session.learner_id).first()
+            if not learner_db:
+                raise ValueError(f"Learner not found: {session.learner_id}")
+            
+            # Update completion status
+            try:
+                status = json.loads(learner_db.lesson_completion_status or '{}')
+            except (json.JSONDecodeError, TypeError):
+                status = {}
+            
+            status[str(day)] = {
+                'completed': True,
+                'quiz_score': quiz_score,
+                'code_score': code_score,
+                'date': datetime.now().isoformat()
+            }
+            learner_db.lesson_completion_status = json.dumps(status)
+            learner_db.total_lessons_completed += 1
+            
+            # Update current learning day if this was the current day
+            if learner_db.current_learning_day == day:
+                learner_db.current_learning_day = min(day + 1, 30)
+            
+            db.commit()
+            
+            logger.info(f"✅ Lesson {day} marked complete - Quiz: {quiz_score}%, Code: {code_score}%")
+            
+        except Exception as e:
+            logger.error(f"Error marking lesson complete: {e}", exc_info=True)
+            db.rollback()
+            raise
+        finally:
+            db.close()
+    
+    def get_progress_summary(self, learner_id: str) -> Dict[str, Any]:
+        """
+        Get detailed progress metrics.
+        
+        Args:
+            learner_id: Learner ID
+        
+        Returns:
+            Dict with progress summary
+        """
+        db = get_db_session()
+        try:
+            learner = db.query(LearnerDB).filter_by(learner_id=learner_id).first()
+            if not learner:
+                raise ValueError(f"Learner not found: {learner_id}")
+            
+            try:
+                completion_status = json.loads(learner.lesson_completion_status or '{}')
+            except (json.JSONDecodeError, TypeError):
+                completion_status = {}
+            
+            completed_days = len([d for d in completion_status.values() if isinstance(d, dict) and d.get('completed', False)])
+            total_days = 30
+            completion_percentage = (completed_days / total_days) * 100
+            
+            # Calculate average scores (safe access)
+            quiz_scores = [d.get('quiz_score', 0) for d in completion_status.values() if isinstance(d, dict) and d.get('quiz_score', 0) > 0]
+            code_scores = [d.get('code_score', 0) for d in completion_status.values() if isinstance(d, dict) and d.get('code_score', 0) > 0]
+            
+            quiz_avg = sum(quiz_scores) / len(quiz_scores) if quiz_scores else 0
+            code_avg = sum(code_scores) / len(code_scores) if code_scores else 0
+            
+            logger.info(f"📊 Progress: {completion_percentage:.1f}% ({completed_days}/30 days)")
+            
+            return {
+                'completed_days': completed_days,
+                'total_days': total_days,
+                'completion_percentage': completion_percentage,
+                'current_day': learner.current_learning_day,
+                'avg_quiz_score': quiz_avg,
+                'avg_code_score': code_avg,
+                'topics_mastered': completed_days,
+                'is_review_mode': learner.is_review_mode,
+                'current_streak_days': learner.current_streak_days,
+                'total_lessons_completed': learner.total_lessons_completed
+            }
+            
+        except Exception as e:
+            logger.error(f"Error getting progress summary: {e}", exc_info=True)
+            return {
+                'completed_days': 0,
+                'total_days': 30,
+                'completion_percentage': 0,
+                'current_day': 1,
+                'avg_quiz_score': 0,
+                'avg_code_score': 0,
+                'topics_mastered': 0,
+                'is_review_mode': False,
+                'current_streak_days': 0,
+                'total_lessons_completed': 0
+            }
+        finally:
+            db.close()
+    
     def _save_submission(
         self,
         session: Session,
         code: str,
-        result: EvaluationResult
+        result: EvaluationResult,
+        exercise_prompt: str = ""
     ):
         """Save code submission metadata to database (full content stored in vector DB)."""
         db = get_db_session()
@@ -484,7 +729,7 @@ class SessionManager:
                 learner_id=session.learner_id,
                 topic_id=session.current_topic,
                 session_id=session.session_id,
-                exercise_prompt=None,  # Stored in vector DB
+                exercise_prompt=exercise_prompt or f"Practice exercise for {session.current_topic}",  # Provide default
                 submitted_code=None,  # Stored in vector DB
                 execution_result=json.dumps(result.execution_result.to_dict()),
                 ai_feedback=None,  # Stored in vector DB
@@ -507,11 +752,24 @@ class SessionManager:
         """Update learner progress."""
         db = get_db_session()
         try:
-            # Check if progress exists
-            progress = db.query(ProgressDB).filter_by(
-                learner_id=session.learner_id,
-                topic_id=session.current_topic
-            ).first()
+            # Check if progress exists (use raw SQL to avoid schema issues)
+            from sqlalchemy import text
+            try:
+                progress = db.query(ProgressDB).filter_by(
+                    learner_id=session.learner_id,
+                    topic_id=session.current_topic
+                ).first()
+            except Exception:
+                # If schema issue, try without last_accessed
+                result = db.execute(
+                    text("SELECT progress_id FROM progress WHERE learner_id = :learner_id AND topic_id = :topic_id LIMIT 1"),
+                    {"learner_id": session.learner_id, "topic_id": session.current_topic}
+                )
+                progress_row = result.fetchone()
+                if progress_row:
+                    progress = db.query(ProgressDB).filter_by(progress_id=progress_row[0]).first()
+                else:
+                    progress = None
             
             if progress:
                 # Update existing

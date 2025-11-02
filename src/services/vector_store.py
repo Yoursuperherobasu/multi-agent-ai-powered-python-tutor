@@ -8,6 +8,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
+from functools import lru_cache
 
 from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_community.vectorstores import FAISS
@@ -287,8 +288,9 @@ class VectorStoreManager:
             logger.error(f"Failed to retrieve lesson content: {e}")
             return {"content": "", "examples": [], "exercises": []}
     
-    def retrieve_relevant_context(self, user_id: str, query: str, k: int = 5) -> List[Document]:
-        """RAG: Find relevant past lessons/conversations for current query"""
+    @lru_cache(maxsize=64)
+    def _cached_retrieve_relevant_context(self, user_id: str, query: str, k: int = 5) -> List[Document]:
+        """Cached version of retrieve_relevant_context for performance."""
         try:
             user_store = self._get_user_store(user_id)
             
@@ -301,6 +303,10 @@ class VectorStoreManager:
         except Exception as e:
             logger.error(f"Failed to retrieve relevant context: {e}")
             return []
+    
+    def retrieve_relevant_context(self, user_id: str, query: str, k: int = 5) -> List[Document]:
+        """RAG: Find relevant past lessons/conversations for current query"""
+        return self._cached_retrieve_relevant_context(user_id, query, k)
     
     def get_lesson_history(self, user_id: str, chapter_id: Optional[str] = None) -> List[Dict[str, Any]]:
         """Get all lessons user has completed"""

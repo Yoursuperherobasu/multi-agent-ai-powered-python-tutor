@@ -35,16 +35,6 @@ venv.bak/
 .env.test.local
 .env.production.local
 
-# Database
-*.db
-*.sqlite
-*.sqlite3
-data/
-
-# Logs
-logs/
-*.log
-
 # IDE
 .vscode/
 .idea/
@@ -61,28 +51,53 @@ logs/
 ehthumbs.db
 Thumbs.db
 
-# Gradio
-gradio_cached_examples/
-flagged/
+# Logs
+logs/
+*.log
 
-# Vector Store
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Data directories
+data/
 vector_store/
-*.faiss
-*.pkl
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# pytest
+.pytest_cache/
+.coverage
+htmlcov/
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
 
 # Temporary files
-tmp/
-temp/
 *.tmp
 *.temp
+temp/
+tmp/
 
-# Test files (if you want to exclude them)
+# API Keys and Secrets
+secrets.json
+config.json
+api_keys.txt
+
+# Test files
 test_*.py
 *_test.py
 tests/
 
 # Reports
 *_REPORT.md
+*_REPORT.json
 *_COMPLETE.md
-*_FIXES_REPORT.md
-*_STATUS_REPORT.md
+*_FIX_REPORT.md
+
+# Migration files (keep only the latest)
+migrate_*.py

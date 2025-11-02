@@ -199,6 +199,163 @@ Format your response as JSON:
             logger.error(f"Error generating lesson: {e}", exc_info=True)
             raise
     
+    def generate_quiz_questions(
+        self,
+        topic: str,
+        skill_level: SkillLevel,
+        num_questions: int = 5
+    ) -> List[Dict[str, Any]]:
+        """
+        Generate quiz questions for a topic.
+        
+        Args:
+            topic: Topic to quiz on
+            skill_level: Learner's skill level
+            num_questions: Number of questions to generate
+        
+        Returns:
+            List of quiz questions with answers and explanations
+        """
+        logger.info(f"Generating {num_questions} quiz questions for: {topic}")
+        
+        prompt = f"""{self.TEACHER_SYSTEM_PROMPT}
+
+**Current Task:** Create {num_questions} quiz questions about "{topic}" for a {skill_level.value} level Python learner.
+
+Create a mix of question types:
+1. Multiple choice questions (2-3 questions)
+2. Code completion questions (1-2 questions) 
+3. Conceptual questions (1-2 questions)
+
+For each question, provide:
+- Clear, engaging question text
+- Multiple choice options (for MC questions)
+- Correct answer
+- Detailed explanation of why the answer is correct
+- Learning tip or connection to broader concepts
+
+Format as JSON:
+{{
+    "questions": [
+        {{
+            "id": "q1",
+            "type": "multiple_choice",
+            "question": "What does this code do?",
+            "options": ["A", "B", "C", "D"],
+            "correct_answer": "A",
+            "explanation": "Detailed explanation...",
+            "learning_tip": "Remember that..."
+        }},
+        {{
+            "id": "q2", 
+            "type": "code_completion",
+            "question": "Complete this code:",
+            "code_template": "for i in ___",
+            "correct_answer": "range(10)",
+            "explanation": "Explanation...",
+            "learning_tip": "Tip..."
+        }}
+    ]
+}}
+
+Make questions engaging and use encouraging language! 🎉
+"""
+        
+        try:
+            response = self.llm.generate(prompt)
+            
+            # Parse JSON response
+            if "```json" in response:
+                json_str = response.split("```json")[1].split("```")[0].strip()
+            elif "```" in response:
+                json_str = response.split("```")[1].split("```")[0].strip()
+            else:
+                json_str = response
+            
+            quiz_data = json.loads(json_str)
+            return quiz_data.get("questions", [])
+            
+        except Exception as e:
+            logger.error(f"Error generating quiz questions: {e}", exc_info=True)
+            return []
+    
+    def evaluate_quiz_answer(
+        self,
+        question: Dict[str, Any],
+        user_answer: str,
+        topic: str
+    ) -> Dict[str, Any]:
+        """
+        Evaluate a user's answer to a quiz question.
+        
+        Args:
+            question: The quiz question
+            user_answer: User's answer
+            topic: Topic being quizzed on
+        
+        Returns:
+            Evaluation result with score and feedback
+        """
+        logger.info(f"Evaluating quiz answer for question {question.get('id', 'unknown')}")
+        
+        prompt = f"""{self.TEACHER_SYSTEM_PROMPT}
+
+**Current Task:** Evaluate a student's answer to a quiz question about "{topic}".
+
+Question: {question.get('question', '')}
+Correct Answer: {question.get('correct_answer', '')}
+Student's Answer: {user_answer}
+
+Provide:
+1. Whether the answer is correct (true/false)
+2. Score (0-100)
+3. Encouraging feedback (even if wrong!)
+4. Explanation of the correct answer
+5. Learning tip for improvement
+
+Be encouraging and supportive! Use Professor Python's enthusiastic style! 🎉
+
+Format as JSON:
+{{
+    "is_correct": true/false,
+    "score": 85,
+    "feedback": "Great job! You're really getting this!",
+    "explanation": "The correct answer is...",
+    "learning_tip": "Remember that..."
+}}
+"""
+        
+        try:
+            response = self.llm.generate(prompt)
+            
+            # Parse JSON response
+            if "```json" in response:
+                json_str = response.split("```json")[1].split("```")[0].strip()
+            elif "```" in response:
+                json_str = response.split("```")[1].split("```")[0].strip()
+            else:
+                json_str = response
+            
+            evaluation = json.loads(json_str)
+            
+            # Add question info
+            evaluation["question_id"] = question.get("id", "unknown")
+            evaluation["question_type"] = question.get("type", "unknown")
+            
+            return evaluation
+            
+        except Exception as e:
+            logger.error(f"Error evaluating quiz answer: {e}", exc_info=True)
+            return {
+                "is_correct": False,
+                "score": 0,
+                "feedback": "I had trouble evaluating your answer, but keep trying! You're doing great! 🎉",
+                "explanation": "Let me help you understand this better.",
+                "learning_tip": "Practice makes perfect!",
+                "question_id": question.get("id", "unknown"),
+                "question_type": question.get("type", "unknown")
+            }
+    
     def create_interactive_lesson(
         self,
         topic: str,
@@ -331,12 +488,39 @@ Format your response as JSON:
             
             # Parse JSON response
             try:
+                # Try multiple extraction methods
+                json_str = None
+                
+                # Method 1: Look for JSON code blocks
                 if "```json" in response:
                     json_str = response.split("```json")[1].split("```")[0].strip()
                 elif "```" in response:
-                    json_str = response.split("```")[1].split("```")[0].strip()
-                else:
-                    json_str = response
+                    parts = response.split("```")
+                    for i, part in enumerate(parts):
+                        if i % 2 == 1:  # Content inside code blocks
+                            stripped = part.strip()
+                            if stripped.startswith('{') and stripped.endswith('}'):
+                                json_str = stripped
+                                break
+                
+                # Method 2: Extract JSON from response text
+                if not json_str:
+                    # Find first { and last }
+                    first_brace = response.find('{')
+                    last_brace = response.rfind('}')
+                    if first_brace != -1 and last_brace != -1 and last_brace > first_brace:
+                        json_str = response[first_brace:last_brace + 1].strip()
+                
+                # Method 3: Use entire response
+                if not json_str:
+                    json_str = response.strip()
+                
+                # Clean up markdown formatting if present
+                if json_str.startswith('```'):
+                    json_str = json_str[3:]
+                if json_str.endswith('```'):
+                    json_str = json_str[:-3]
+                json_str = json_str.strip()
                 
                 lesson_data = json.loads(json_str)
                 
@@ -421,6 +605,23 @@ Format your response as JSON:
                 
             except json.JSONDecodeError:
                 logger.warning("Could not parse JSON response, using fallback")
+                # Extract exercise from text response if possible
+                exercise_prompt = f"Practice implementing {topic}. Try creating a simple example that demonstrates the key concepts you just learned."
+                if "exercise" in response.lower() or "practice" in response.lower():
+                    # Try to extract exercise from response
+                    lines = response.split('\n')
+                    exercise_lines = []
+                    in_exercise = False
+                    for line in lines:
+                        if 'exercise' in line.lower() or 'practice' in line.lower():
+                            in_exercise = True
+                        if in_exercise and line.strip() and not line.strip().startswith('#'):
+                            exercise_lines.append(line.strip())
+                            if len(exercise_lines) > 3:
+                                break
+                    if exercise_lines:
+                        exercise_prompt = ' '.join(exercise_lines[:3])
+                
                 return {
                     'lesson_id': f"lesson_{topic.lower().replace(' ', '_')}_{str(uuid.uuid4())[:8]}",
                     'topic': topic,
@@ -429,7 +630,12 @@ Format your response as JSON:
                     'raw_data': {},
                     'vector_key': None,
                     'examples': [],
-                    'exercise': {},
+                    'exercise': {
+                        'prompt': exercise_prompt,
+                        'hints': [f"Think about how {topic} works", "Start with a simple example", "Test your code step by step"],
+                        'expected_output': 'Varies based on your implementation',
+                        'data_science_connection': f"{topic} is essential for data science workflows"
+                    },
                     'comprehension_questions': []
                 }
         

@@ -23,6 +23,16 @@ class Settings(BaseSettings):
     # API Keys
     google_api_key: str = Field(..., env='GOOGLE_API_KEY')
     
+    @field_validator('google_api_key')
+    @classmethod
+    def validate_google_api_key(cls, v: str) -> str:
+        """Validate Google API key format."""
+        if not v or len(v) < 20:
+            raise ValueError('GOOGLE_API_KEY must be at least 20 characters long')
+        if not v.startswith('AIza'):
+            raise ValueError('GOOGLE_API_KEY must start with "AIza"')
+        return v
+    
     # Optional API Keys (for future features)
     openai_api_key: Optional[str] = Field(default=None, env='OPENAI_API_KEY')
     anthropic_api_key: Optional[str] = Field(default=None, env='ANTHROPIC_API_KEY')
@@ -100,17 +110,6 @@ class Settings(BaseSettings):
     data_dir: Path = PROJECT_ROOT / "data"
     logs_dir: Path = PROJECT_ROOT / "logs"
     curriculum_file: Path = PROJECT_ROOT / "data" / "curriculum" / "topics.json"
-    
-    @field_validator('google_api_key')
-    @classmethod
-    def validate_api_key(cls, v):
-        if not v or v == "your_google_gemini_api_key_here":
-            raise ValueError(
-                "GOOGLE_API_KEY not set! "
-                "Please set it in .env file or environment variables. "
-                "Get your API key from: https://makersuite.google.com/app/apikey"
-            )
-        return v
     
     model_config = ConfigDict(
         env_file=".env",

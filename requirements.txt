@@ -31,7 +31,7 @@ numpy==1.26.3
 pandas==2.1.4
 
 # Optional: Vector Store (uncomment if using)
-# faiss-cpu==1.7.4
+faiss-cpu==1.7.4
 # chromadb==0.4.22
 
 # Optional: Caching (uncomment if using Redis)
